@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sandbox Demo — YourBank</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <div class="page">
+    <a class="back-link body-sm" href="/unprotected">&larr; Back to bank pages</a>
+    <h1 class="display-md">Case 2 — The sandbox attribute</h1>
+    <p class="body-md">Same untrusted code, embedded four ways. Only the <code>sandbox</code> attribute on each &lt;iframe&gt; changes.</p>
+    <div class="note note-info">▶️ Watch the four cards below run the same checks side by side, one at a time — the exact line of code is shown for each. Click "Try popup" anytime to test that one yourself.</div>
+
+    <div class="sandbox-grid">
+
+      <div class="sandbox-card card">
+        <div class="chip chip-open">no sandbox attribute</div>
+        <iframe id="frame-none" title="no sandbox"></iframe>
+        <ul class="test-list">
+          <li class="test-row">
+            <span class="test-main"><span class="test-label">Script execution</span><code class="test-snippet">console.log('hi')</code></span>
+            <span class="test-status" id="status-none-script">queued</span>
+          </li>
+          <li class="test-row">
+            <span class="test-main"><span class="test-label">Network fetch</span><code class="test-snippet">fetch('https://api...')</code></span>
+            <span class="test-status" id="status-none-fetch">queued</span>
+          </li>
+          <li class="test-row">
+            <span class="test-main"><span class="test-label">Cookie read</span><code class="test-snippet">document.cookie</code></span>
+            <span class="test-status" id="status-none-cookie">queued</span>
+          </li>
+          <li class="test-row">
+            <span class="test-main"><span class="test-label">localStorage</span><code class="test-snippet">localStorage.setItem(...)</code></span>
+            <span class="test-status" id="status-none-storage">queued</span>
+          </li>
+          <li class="test-row">
+            <span class="test-main"><span class="test-label">Popup</span><code class="test-snippet">window.open('https://...')</code></span>
+            <span class="test-status" id="status-none-popup">click to test</span>
+          </li>
+        </ul>
+      </div>
+
+      <div class="sandbox-card card">
+        <div class="chip chip-locked">sandbox (empty value)</div>
+        <iframe id="frame-empty" sandbox title="empty sandbox"></iframe>
+        <ul class="test-list">
+          <li class="test-row">
+            <span class="test-main"><span class="test-label">Script execution</span><code class="test-snippet">console.log('hi')</code></span>
+            <span class="test-status" id="status-empty-script">queued</span>
+          </li>
+          <li class="test-row">
+            <span class="test-main"><span class="test-label">Network fetch</span><code class="test-snippet">fetch('https://api...')</code></span>
+            <span class="test-status" id="status-empty-fetch">queued</span>
+          </li>
+          <li class="test-row">
+            <span class="test-main"><span class="test-label">Cookie read</span><code class="test-snippet">document.cookie</code></span>
+            <span class="test-status" id="status-empty-cookie">queued</span>
+          </li>
+          <li class="test-row">
+            <span class="test-main"><span class="test-label">localStorage</span><code class="test-snippet">localStorage.setItem(...)</code></span>
+            <span class="test-status" id="status-empty-storage">queued</span>
+          </li>
+          <li class="test-row">
+            <span class="test-main"><span class="test-label">Popup</span><code class="test-snippet">window.open('https://...')</code></span>
+            <span class="test-status" id="status-empty-popup">queued</span>
+          </li>
+        </ul>
+        <p class="hint body-sm">No tokens at all — the strictest setting. Nothing inside this frame can run, not even its own script.</p>
+      </div>
+
+      <div class="sandbox-card card">
+        <div class="chip chip-partial">sandbox="allow-scripts"</div>
+        <iframe id="frame-scripts" sandbox="allow-scripts" title="allow-scripts"></iframe>
+        <ul class="test-list">
+          <li class="test-row">
+            <span class="test-main"><span class="test-label">Script execution</span><code class="test-snippet">console.log('hi')</code></span>
+            <span class="test-status" id="status-scripts-script">queued</span>
+          </li>
+          <li class="test-row">
+            <span class="test-main"><span class="test-label">Network fetch</span><code class="test-snippet">fetch('https://api...')</code></span>
+            <span class="test-status" id="status-scripts-fetch">queued</span>
+          </li>
+          <li class="test-row">
+            <span class="test-main"><span class="test-label">Cookie read</span><code class="test-snippet">document.cookie</code></span>
+            <span class="test-status" id="status-scripts-cookie">queued</span>
+          </li>
+          <li class="test-row">
+            <span class="test-main"><span class="test-label">localStorage</span><code class="test-snippet">localStorage.setItem(...)</code></span>
+            <span class="test-status" id="status-scripts-storage">queued</span>
+          </li>
+          <li class="test-row">
+            <span class="test-main"><span class="test-label">Popup</span><code class="test-snippet">window.open('https://...')</code></span>
+            <span class="test-status" id="status-scripts-popup">click to test</span>
+          </li>
+        </ul>
+      </div>
+
+      <div class="sandbox-card card">
+        <div class="chip chip-danger">allow-scripts allow-same-origin</div>
+        <iframe id="frame-same-origin" sandbox="allow-scripts allow-same-origin" title="allow-scripts allow-same-origin"></iframe>
+        <ul class="test-list">
+          <li class="test-row">
+            <span class="test-main"><span class="test-label">Script execution</span><code class="test-snippet">console.log('hi')</code></span>
+            <span class="test-status" id="status-same-origin-script">queued</span>
+          </li>
+          <li class="test-row">
+            <span class="test-main"><span class="test-label">Network fetch</span><code class="test-snippet">fetch('https://api...')</code></span>
+            <span class="test-status" id="status-same-origin-fetch">queued</span>
+          </li>
+          <li class="test-row">
+            <span class="test-main"><span class="test-label">Cookie read</span><code class="test-snippet">document.cookie</code></span>
+            <span class="test-status" id="status-same-origin-cookie">queued</span>
+          </li>
+          <li class="test-row">
+            <span class="test-main"><span class="test-label">localStorage</span><code class="test-snippet">localStorage.setItem(...)</code></span>
+            <span class="test-status" id="status-same-origin-storage">queued</span>
+          </li>
+          <li class="test-row">
+            <span class="test-main"><span class="test-label">Popup</span><code class="test-snippet">window.open('https://...')</code></span>
+            <span class="test-status" id="status-same-origin-popup">click to test</span>
+          </li>
+        </ul>
+        <p class="hint body-sm">⚠️ <code>allow-same-origin</code> hands the frame back its real origin, so <code>allow-scripts</code> can use it — cookie and localStorage access succeed again. Almost defeats the sandbox.</p>
+      </div>
+
+    </div>
+  </div>
+
+  <script>
+    // Code that runs INSIDE each sandboxed iframe — identical every time.
+    // Only the parent's `sandbox` attribute changes what these calls are allowed to do.
+    // Each check only runs when the parent tells it to (a 'sandbox-demo-cmd' message),
+    // so all three live frames execute the same check at the same moment.
+    function buildInner(frameId, title) {
+      return `<!DOCTYPE html><body style="font:12px sans-serif;margin:0;padding:8px;">
+        <p style="margin:0 0 6px;font-weight:600;">${title}</p>
+        <button id="popupBtn" style="font:12px sans-serif;">Try popup</button>
+        <script>
+          const tag = '[sandbox: ${frameId}]';
+          function report(key, name, ok, detail) {
+          console.log(window.parent.document.cookie);
+            console.log(tag, name + ':', ok ? 'ALLOWED' : 'BLOCKED', detail || '');
+            parent.postMessage({ topic: 'sandbox-demo', frame: '${frameId}', key: key, ok: ok }, '*');
+          }
+
+          function runPhase(key) {
+            if (key === 'script') {
+              report('script', 'Script execution', true);
+            } else if (key === 'fetch') {
+              const probeUrl = 'https://jsonplaceholder.typicode.com/todos/1?probe=${frameId}-' + Date.now();
+              fetch(probeUrl)
+                .then(function () { report('fetch', 'Network fetch', true); })
+                .catch(function (e) { report('fetch', 'Network fetch', false, e.message); });
+            } else if (key === 'cookie') {
+              try {
+                report('cookie', 'Cookie read', true, document.cookie || '(empty)');
+              } catch (e) {
+                report('cookie', 'Cookie read', false, e.message);
+              }
+            } else if (key === 'storage') {
+              try {
+                localStorage.setItem('sandboxDemo', '1');
+                report('storage', 'localStorage', true);
+              } catch (e) {
+                report('storage', 'localStorage', false, e.message);
+              }
+            }
+          }
+
+          window.addEventListener('message', function (event) {
+            if (event.data && event.data.topic === 'sandbox-demo-cmd') runPhase(event.data.key);
+          });
+
+          document.getElementById('popupBtn').onclick = function () {
+          
+            const w = window.open('https://example.com', '_blank');
+            report('popup', 'Popup', !!w);
+          };
+          console.log(window.parent.document);
+        <\/script>
+        <script><\/script>
+      </body>`;
+    }
+
+    document.getElementById('frame-none').srcdoc = buildInner('none', 'No sandbox attribute');
+    document.getElementById('frame-scripts').srcdoc = buildInner('scripts', 'allow-scripts');
+    document.getElementById('frame-same-origin').srcdoc = buildInner('same-origin', 'allow-scripts allow-same-origin');
+
+    // A bare `sandbox` attribute (no tokens) is the strictest setting it has:
+    // scripts are disabled outright, so nothing ever runs inside to report back.
+    // The parent marks its rows blocked in lockstep with the other three cards instead.
+    document.getElementById('frame-empty').srcdoc = `<!DOCTYPE html><body style="font:12px sans-serif;margin:0;padding:8px;">
+      <p style="margin:0 0 6px;font-weight:600;">sandbox (empty value)</p>
+      <button disabled style="font:12px sans-serif;">Try popup</button>
+    </body>`;
+
+    function setStatus(frame, key, ok) {
+      const el = document.getElementById('status-' + frame + '-' + key);
+      if (!el) return;
+      el.textContent = ok ? 'ALLOWED' : 'BLOCKED';
+      el.className = 'test-status ' + (ok ? 'allowed' : 'blocked');
+    }
+
+    function setRunning(frame, key) {
+      const el = document.getElementById('status-' + frame + '-' + key);
+      if (!el) return;
+      el.textContent = 'running…';
+      el.className = 'test-status running';
+    }
+
+    // Each sandboxed iframe reports back via postMessage — this still works
+    // even from an opaque-origin sandboxed frame.
+    window.addEventListener('message', (event) => {
+      if (!event.data || event.data.topic !== 'sandbox-demo') return;
+      setStatus(event.data.frame, event.data.key, event.data.ok);
+    });
+
+    // Live walkthrough: run one check at a time, in lockstep, across all four
+    // cards — so the audience watches "Script execution" resolve everywhere,
+    // then "Network fetch", and so on, instead of everything firing at once.
+    const LIVE_FRAMES = ['frame-none', 'frame-scripts', 'frame-same-origin'];
+    const ALL_CARDS = ['none', 'empty', 'scripts', 'same-origin'];
+    const PHASES = ['script', 'fetch', 'cookie', 'storage'];
+
+    const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+    const frameReady = (id) => new Promise((resolve) => {
+      document.getElementById(id).addEventListener('load', resolve, { once: true });
+    });
+
+    async function runLiveDemo() {
+      await Promise.all(LIVE_FRAMES.map(frameReady));
+      for (const key of PHASES) {
+        ALL_CARDS.forEach((card) => setRunning(card, key));
+        LIVE_FRAMES.forEach((id) => {
+          document.getElementById(id).contentWindow.postMessage({ topic: 'sandbox-demo-cmd', key }, '*');
+        });
+        await wait(400);
+        setStatus('empty', key, false); // bare sandbox: nothing ever ran, so this can only ever be blocked
+        await wait(350);
+      }
+      setStatus('empty', 'popup', false); // its button is disabled — it will never self-report
+    }
+
+    runLiveDemo();
+  </script>
+</body>
+</html>

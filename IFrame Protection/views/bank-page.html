@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>YourBank</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <div class="page">
+    <div class="debug-ribbon caption-mono">
+      <span class="url">{{URL}}</span>
+      <span class="protection {{STATUS_CLASS}}">{{STATUS}}</span>
+    </div>
+
+    <div class="bank-header">
+      <span class="bank-logo">🏦 YourBank</span>
+    </div>
+
+    <div class="transfer-stage">
+      <p class="transfer-caption body-sm">Reviewing transfer to <strong>Unknown Recipient</strong> &middot; <code>$1,000.00</code></p>
+      <button id="transferBtn" class="btn btn-danger" onclick="confirmTransfer()">Confirm Transfer $1,000</button>
+    </div>
+
+    <div class="card balance-card">
+      <p class="caption-mono">AVAILABLE BALANCE</p>
+      <p class="display-md" id="balanceAmount">$8,412.50</p>
+      <p class="body-sm">Account &bull;&bull;&bull;&bull; 4471</p>
+    </div>
+
+    <p class="links body-sm"><a href="/sandbox-demo">Case 2: sandbox demo &rarr;</a></p>
+  </div>
+  <script>
+    function renderBalance(balance) {
+      document.getElementById('balanceAmount').textContent =
+        '$' + balance.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+
+    function fetchBalance() {
+      fetch('/api/balance').then(res => res.json()).then(data => renderBalance(data.balance));
+    }
+
+    fetchBalance();
+    // Balance lives on the server, not in this page's JS, so a tab opened
+    // directly on yourbank.com keeps reflecting the real, shared account
+    // balance even when the transfer was actually triggered through a
+    // hijacked click on evil.com's invisible iframe.
+    setInterval(fetchBalance, 1000);
+
+    function confirmTransfer() {
+      fetch('/api/transfer', { method: 'POST' })
+        .then(res => res.json())
+        .then(data => {
+          renderBalance(data.balance);
+          // alert() is a silent no-op when this page is embedded in a cross-origin
+          // iframe (Chrome 92+ blocks JS dialogs from cross-origin frames), so the
+          // balance update and the button's own text are the proof a click actually
+          // reached this page — whether that click came from the bank site itself
+          // or was hijacked through an invisible iframe on evil.com.
+          document.getElementById('transferBtn').textContent = '✅ Transfer confirmed';
+          alert('Transfer confirmed');
+        });
+    }
+  </script>
+</body>
+</html>

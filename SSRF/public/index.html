@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>SSRF Demo — Link Preview</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <header>
+      <h1>Server-Side Request Forgery (SSRF)</h1>
+      <p class="subtitle">
+        A "Link Preview" feature that fetches a URL on the server.
+      </p>
+    </header>
+
+    <main>
+      <div class="toggle-row">
+        <button id="vulnBtn" class="toggle-btn vuln active">VULNERABLE</button>
+        <button id="safeBtn" class="toggle-btn safe">SAFE</button>
+      </div>
+
+      <label for="urlInput">URL to preview</label>
+      <input
+        id="urlInput"
+        type="text"
+        value="https://jsonplaceholder.typicode.com/posts"
+      />
+
+      <div class="quickfill-row">
+        <button
+          class="quickfill-btn"
+          data-url="http://localhost:3200/internal/passwords"
+        >
+          Internal passwords
+        </button>
+        <button class="quickfill-btn" data-url="file://.env">
+          Local file read
+        </button>
+        <button
+          class="quickfill-btn"
+          data-url="http://169.254.169.254/latest/meta-data/"
+        >
+          Cloud metadata
+        </button>
+      </div>
+
+      <button id="fetchBtn" class="fetch-btn">Fetch</button>
+      <p class="hint">
+        Cloud metadata will error out here — this machine isn't a real cloud VM.
+        On AWS/GCP/Azure that same request returns live instance credentials.
+      </p>
+
+      <div id="statusLine" class="status-line"></div>
+      <pre id="responsePanel" class="response-panel">
+Response will appear here…</pre
+      >
+
+      <section class="code-panels">
+        <div class="code-panel">
+          <h3>Vulnerable code</h3>
+          <pre><code>// url comes straight from user input, untouched
+const response = await fetch(url);
+const body = await response.text();
+res.send(body);</code></pre>
+        </div>
+        <div class="code-panel">
+          <h3>Safe code (validation checks)</h3>
+          <pre><code>if (protocol not http/https) return blocked;
+if (host is localhost/127.0.0.1) return blocked;
+if (host is private network range) return blocked;
+if (host is 169.254.169.254) return blocked;
+if (host not in allowlist) return blocked;
+fetch(url); // only reached if every check passed</code></pre>
+        </div>
+      </section>
+    </main>
+
+    <script src="app.js"></script>
+  </body>
+</html>

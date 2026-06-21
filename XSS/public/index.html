@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>XSS Demo — Vulnerable vs Safe</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <header>
+    <h1>Cross-Site Scripting (XSS)</h1>
+    <p class="subtitle">One toggle. Three attack vectors. One fix.</p>
+    <button id="mode-toggle-btn" class="mode-toggle">VULNERABLE MODE</button>
+  </header>
+
+  <main>
+
+    <!-- ================= SCENARIO 1 ================= -->
+    <section class="scenario">
+      <h2>Scenario 1 — Direct Script Injection via Input Box</h2>
+      <p>Type or paste anything below and click Inject. In vulnerable mode it is written into the page with <code>innerHTML</code>.</p>
+
+      <div class="row">
+        <input id="s1-input" type="text" value="&lt;script&gt;alert('XSS')&lt;/script&gt;">
+        <button id="s1-inject-btn">Inject</button>
+      </div>
+
+      <div class="payload-buttons">
+        <button id="s1-payload-cookie" class="payload-btn">Session Hijack</button>
+        <button id="s1-payload-dom" class="payload-btn">DOM Read</button>
+        <button id="s1-payload-keylogger" class="payload-btn">Keylogger</button>
+        <button id="s1-payload-phish" class="payload-btn">Fake Login Form</button>
+      </div>
+
+      <div id="s1-output" class="output-box"></div>
+
+      <div id="keylogger-panel" class="keylogger-panel hidden">
+        <div class="keylogger-header">
+          <span>⌨ Keylogger active — every keystroke on this page is being captured</span>
+          <button id="keylogger-stop-btn">Stop</button>
+        </div>
+        <div id="keylog-output" class="keylog-output"></div>
+      </div>
+
+      <code id="s1-code-line" class="code-line"></code>
+    </section>
+
+    <!-- ================= SCENARIO 2 ================= -->
+    <section class="scenario">
+      <h2>Scenario 2 — Image <code>onerror</code> Injection</h2>
+      <p>No <code>&lt;script&gt;</code> tag needed — a broken image's <code>onerror</code> handler executes too.</p>
+
+      <div class="row">
+        <input id="s2-input" type="text" value='&lt;img src="doesnotexist.jpg" onerror="alert(&apos;XSS via onerror&apos;)"&gt;'>
+        <button id="s2-inject-btn">Inject</button>
+      </div>
+
+      <div class="payload-buttons">
+        <button id="s2-payload-cookie" class="payload-btn">Cookie-Stealing onerror</button>
+      </div>
+
+      <div id="s2-output" class="output-box"></div>
+
+      <code id="s2-code-line" class="code-line"></code>
+    </section>
+
+    <!-- ================= SCENARIO 3 ================= -->
+    <section class="scenario">
+      <h2>Scenario 3 — URL Query Parameter Injection (Reflected XSS)</h2>
+      <p>This page reflects the <code>?search=</code> query parameter directly onto the page. Click a crafted link below to attack it.</p>
+
+      <div class="row">
+        <a id="s3-link-alert" class="crafted-link" href="#">?search=&lt;img src=x onerror="alert('Reflected XSS')"&gt;</a>
+      </div>
+      <div class="row">
+        <a id="s3-link-cookie" class="crafted-link" href="#">?search=&lt;img src=x onerror="steal cookie..."&gt;</a>
+      </div>
+
+      <p class="hint">Reflected value from the URL:</p>
+      <div id="s3-output" class="output-box"></div>
+
+      <code id="s3-code-line" class="code-line"></code>
+    </section>
+
+    <!-- ================= MITIGATIONS ================= -->
+    <section class="mitigations">
+      <h2>Mitigations</h2>
+
+      <div class="card-grid">
+
+        <div class="card">
+          <h3>1. Avoid innerHTML — use textContent</h3>
+          <p>This is the fix that stops every scenario above.</p>
+          <pre><code>element.innerHTML = userInput;   // vulnerable
+element.textContent = userInput; // safe</code></pre>
+        </div>
+
+        <div class="card">
+          <h3>2. Sanitise all user input</h3>
+          <p>Escape HTML-significant characters before they ever reach the DOM.</p>
+          <pre><code>function escapeHtml(str) {
+  return str.replace(/[&lt;&gt;"'&amp;]/g, c => ({
+    '&lt;': '&amp;lt;', '&gt;': '&amp;gt;', '"': '&amp;quot;',
+    "'": '&amp;#39;', '&amp;': '&amp;amp;'
+  }[c]));
+}
+// real-world option: DOMPurify.sanitize(userInput)</code></pre>
+          <div class="mini-demo">
+            <div class="row">
+              <input id="m2-input" type="text" value="&lt;script&gt;alert('XSS')&lt;/script&gt;">
+              <button id="m2-escape-btn">Escape &amp; Insert</button>
+            </div>
+            <p class="hint">Escaped string actually sent to innerHTML:</p>
+            <code id="m2-escaped-source" class="escaped-source"></code>
+            <p class="hint">Rendered result (browser decodes entities back to text, but no tags are created):</p>
+            <div id="m2-output" class="output-box small"></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>3. Never use eval()</h3>
+          <p>Treat strings as data, never as code.</p>
+          <pre><code>eval(userInput);          // bad — executes anything
+JSON.parse(userInput);    // good — only ever produces data</code></pre>
+        </div>
+
+        <div class="card">
+          <h3>4. React escapes by default</h3>
+          <p><code>dangerouslySetInnerHTML</code> reintroduces the exact same hole.</p>
+          <pre><code>&lt;div&gt;{userInput}&lt;/div&gt;  // safe — auto-escaped
+
+&lt;div dangerouslySetInnerHTML={{__html: userInput}} /&gt; // vulnerable again
+
+&lt;div dangerouslySetInnerHTML={{__html: DOMPurify.sanitize(userInput)}} /&gt; // ok</code></pre>
+        </div>
+
+        <div class="card">
+          <h3>5. DOMPurify sanitisation</h3>
+          <p>Strips malicious tags/attributes while keeping safe HTML intact.</p>
+          <pre><code>const clean = DOMPurify.sanitize(dirtyInput);
+element.innerHTML = clean;</code></pre>
+          <div class="mini-demo">
+            <div class="row">
+              <input id="m5-input" type="text" value="&lt;b&gt;bold&lt;/b&gt;&lt;script&gt;alert(1)&lt;/script&gt;&lt;img src=x onerror=alert(2)&gt;">
+              <button id="m5-sanitize-btn">Sanitize &amp; Insert</button>
+            </div>
+            <div id="m5-output" class="output-box small"></div>
+          </div>
+        </div>
+
+        <div class="card card-wide">
+          <h3>6. Content Security Policy headers</h3>
+          <p>Set by the Express backend on every response — restricts which scripts the browser is allowed to run at all.</p>
+
+          <div class="csp-modes">
+            <div class="csp-mode-block">
+              <strong>Weak</strong>
+              <pre><code>Content-Security-Policy:
+default-src 'self'; script-src 'self' 'unsafe-inline'</code></pre>
+              <p class="hint">'unsafe-inline' allows injected inline scripts too — defeats the point.</p>
+            </div>
+            <div class="csp-mode-block">
+              <strong>Strong</strong>
+              <pre><code>Content-Security-Policy:
+default-src 'self'; script-src 'self' 'nonce-RANDOM123'</code></pre>
+              <p class="hint">Only scripts carrying this exact, per-load random nonce run. Injected scripts have no nonce.</p>
+            </div>
+            <div class="csp-mode-block">
+              <strong>Report-Only</strong>
+              <pre><code>Content-Security-Policy-Report-Only:
+default-src 'self'; report-uri /csp-report</code></pre>
+              <p class="hint">Logs what would have been blocked without breaking anything — for testing a policy first.</p>
+            </div>
+          </div>
+
+          <div class="row">
+            <button id="csp-weak-btn">Set Weak CSP</button>
+            <button id="csp-strong-btn">Set Strong CSP</button>
+            <button id="csp-reportonly-btn">Set Report-Only</button>
+          </div>
+
+          <p class="hint">Header currently sent by the server (reloads the page to apply):</p>
+          <pre id="csp-current" class="csp-current"></pre>
+        </div>
+
+      </div>
+    </section>
+
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/dompurify@3.1.6/dist/purify.min.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

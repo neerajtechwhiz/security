@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DDoS &amp; Rate Limiting Demo</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <header>
+    <h1>DDoS &amp; Rate Limiting Demo</h1>
+    <p class="server-status">Server status: <span id="status-dot">●</span> <span id="status-text">checking...</span></p>
+  </header>
+
+  <main>
+
+    <!-- SECTION 1: ATTACK SIMULATION -->
+    <section>
+      <h2>1. Attack Simulation</h2>
+
+      <div class="mode-toggle">
+        <button id="mode-unprotected" class="mode-btn unprotected active">UNPROTECTED</button>
+        <button id="mode-protected" class="mode-btn protected">PROTECTED</button>
+      </div>
+      <p class="mode-readout">Active mode: <strong id="mode-readout-text">UNPROTECTED — no rate limiting</strong></p>
+
+      <div class="controls">
+        <button id="btn-burst">Fire DDoS Burst (50 requests)</button>
+        <button id="btn-legit">Single Legitimate Request</button>
+        <button id="btn-reset">Reset</button>
+      </div>
+
+      <div id="legit-result" class="legit-result"></div>
+
+      <div id="tile-grid" class="tile-grid"></div>
+
+      <div class="stats">
+        <div class="stat">
+          <span class="stat-value" id="stat-total">0</span>
+          <span class="stat-label">Total Fired</span>
+        </div>
+        <div class="stat">
+          <span class="stat-value stat-success" id="stat-success">0</span>
+          <span class="stat-label">Successful</span>
+        </div>
+        <div class="stat">
+          <span class="stat-value stat-blocked" id="stat-blocked">0</span>
+          <span class="stat-label">Blocked</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 2: CODE PANEL -->
+    <section>
+      <h2>2. Code Panel</h2>
+      <div class="code-grid">
+        <div class="code-block">
+          <h3>Unprotected</h3>
+          <pre><code>app.get('/api/data', async (req, res) => {
+  await delay(200); // simulate real work
+  res.json({ status: 'ok', timestamp: Date.now() });
+});</code></pre>
+        </div>
+        <div class="code-block">
+          <h3>Protected</h3>
+          <pre><code>const limiter = rateLimit({
+  windowMs: 60 * 1000,  // 1 minute
+  max: 10,              // 10 requests per IP
+  message: { error: 'Too many requests', retryAfter: '60s' }
+});
+
+app.use('/api/data', limiter);
+app.get('/api/data', async (req, res) => {
+  await delay(200);
+  res.json({ status: 'ok', timestamp: Date.now() });
+});
+<span class="highlight">// one middleware, everything protected</span></code></pre>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 3: INFRASTRUCTURE NOTE -->
+    <section>
+      <h2>3. Infrastructure Note</h2>
+      <div class="diagram">
+        <div class="layer-box">Internet / Botnet Traffic</div>
+        <div class="arrow">↓</div>
+        <div class="layer-box">CDN / Cloudflare — absorbs attack at edge</div>
+        <div class="arrow">↓</div>
+        <div class="layer-box">Rate Limiter — rejects excess at server</div>
+        <div class="arrow">↓</div>
+        <div class="layer-box">Your Server — only processes legitimate requests</div>
+      </div>
+      <ul class="layer-notes">
+        <li><strong>Internet / Botnet Traffic:</strong> The flood of requests, often from thousands of distributed sources.</li>
+        <li><strong>CDN / Cloudflare:</strong> Absorbs and filters volumetric traffic at the network edge, before it reaches your infrastructure.</li>
+        <li><strong>Rate Limiter:</strong> Caps how many requests any single client can make in a time window, rejecting the rest with 429.</li>
+        <li><strong>Your Server:</strong> Spends its CPU and memory only on requests that made it through both layers above.</li>
+      </ul>
+    </section>
+
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>

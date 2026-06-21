@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>YourBank</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <div class="page">
+    <div class="bank-header">
+      <span class="bank-logo">🏦 YourBank</span>
+      <span class="body-sm">Welcome John</span>
+    </div>
+
+    <div class="card">
+      <div class="balance-row">
+        <div>
+          <p class="caption-mono">AVAILABLE BALANCE</p>
+          <p class="display-lg balance-amount">$<span id="balanceAmount">{{BALANCE}}</span></p>
+        </div>
+        <button class="btn btn-outline" id="resetBtn">Reset balance</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <p class="section-title display-sm">Send transfer</p>
+      <form id="transferForm">
+        {{CSRF_FIELD}}
+        <div class="form-row">
+          <label for="to_account">To account</label>
+          <input type="text" id="to_account" name="to_account" value="9876543210" required>
+        </div>
+        <div class="form-row">
+          <label for="amount">Amount</label>
+          <input type="number" id="amount" name="amount" value="100" required>
+        </div>
+        <button type="submit" class="btn btn-primary">Submit</button>
+      </form>
+    </div>
+
+    <div class="card">
+      <p class="section-title display-sm">Protection mode</p>
+      <div class="mode-row">
+        <button class="mode-btn {{MODE_1_ACTIVE}}" onclick="location.href='/mode/1'">Mode 1 — No protection</button>
+        <button class="mode-btn {{MODE_2_ACTIVE}}" onclick="location.href='/mode/2'">Mode 2 — CSRF token</button>
+        <button class="mode-btn {{MODE_3_ACTIVE}}" onclick="location.href='/mode/3'">Mode 3 — SameSite=Strict</button>
+      </div>
+
+      <p class="section-title display-sm" style="margin-top: 20px;">Active cookie (connect.sid)</p>
+      <div class="kv"><span>httpOnly</span><code>{{HTTPONLY}}</code></div>
+      <div class="kv"><span>secure</span><code>{{SECURE}}</code></div>
+      <div class="kv"><span>sameSite</span><code>{{SAMESITE}}</code></div>
+      {{CSRF_PANEL_ROW}}
+      <p class="hint body-sm">{{SAMESITE_NOTE}}</p>
+    </div>
+
+    <div class="card">
+      <p class="section-title display-sm">Last request result</p>
+      <div class="result-panel result-idle" id="resultPanel">No requests yet.</div>
+    </div>
+
+    <div class="card">
+      <p class="section-title display-sm">Code being used right now</p>
+      <div class="code-grid">
+        <div>
+          <p class="code-label vuln">Vulnerable — Mode 1</p>
+          <div class="code-block"><pre>if (!req.session.user) {
+  return res.status(403)...
+}
+req.session.balance -= amount;
+// no CSRF check, no origin check</pre></div>
+        </div>
+        <div>
+          <p class="code-label safe">Protected — Mode 2 (CSRF token)</p>
+          <div class="code-block"><pre>if (req.body._csrf !==
+    req.session.csrfToken) {
+  return res.status(403).json({
+    message: 'Blocked: CSRF token
+      invalid — token missing or
+      does not match session token'
+  });
+}</pre></div>
+          <p class="code-label safe" style="margin-top:12px;">Protected — Mode 3 (SameSite)</p>
+          <div class="code-block"><pre>cookie: {
+  sameSite: 'strict'
+}
+// browser never attaches this
+// cookie cross-site, so
+// req.session.user is already
+// undefined by the time we get here</pre></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    function setResult(ok, message) {
+      const panel = document.getElementById('resultPanel');
+      panel.textContent = message;
+      panel.className = 'result-panel ' + (ok ? 'result-ok' : 'result-blocked');
+    }
+
+    function renderBalance(balance) {
+      document.getElementById('balanceAmount').textContent = balance.toLocaleString('en-US');
+    }
+
+    function fetchBalance() {
+      fetch('/balance').then(res => res.json()).then(data => renderBalance(data.balance));
+    }
+    fetchBalance();
+    // Poll so a transfer fired from the attacker tab's hidden iframe shows
+    // up here live, without needing to refresh this tab.
+    setInterval(fetchBalance, 1000);
+
+    document.getElementById('resetBtn').addEventListener('click', () => {
+      fetch('/reset', { method: 'POST' })
+        .then(res => res.json())
+        .then(data => renderBalance(data.balance));
+    });
+
+    document.getElementById('transferForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const form = e.target;
+      const body = new URLSearchParams(new FormData(form));
+      fetch('/transfer', { method: 'POST', body })
+        .then(res => res.json())
+        .then(data => {
+          if (data.balance !== undefined) renderBalance(data.balance);
+          setResult(data.ok, data.message);
+        });
+    });
+  </script>
+</body>
+</html>

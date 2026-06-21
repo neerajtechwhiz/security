@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>evil.com — Free iPhone Giveaway!</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <div class="page">
+    <p class="eyebrow caption-mono">🚨 LIVE DEMO — nothing here is real</p>
+    <h1 class="display-md">🎁 evil.com</h1>
+    <p class="body-md">Same trick, three different bank defenses. Click the prize button below — see whose click it really is.</p>
+
+    <div class="tabs">
+      <button class="tab-btn active" id="btn-tab1" onclick="showTab('tab1')">🔓 No protection</button>
+      <button class="tab-btn" id="btn-tab2" onclick="showTab('tab2')">🛡️ X-Frame-Options</button>
+      <button class="tab-btn" id="btn-tab3" onclick="showTab('tab3')">🛡️ CSP frame-ancestors</button>
+      <button class="tab-btn" id="btn-tab4" onclick="showTab('tab4')">🌐 Real-world: YouTube</button>
+    </div>
+
+    <!-- Tab 1: unprotected bank page gets framed invisibly -->
+    <div class="tab-panel active card" id="tab1">
+      <h2 class="display-sm">Scenario 1 — Unprotected bank page</h2>
+      <p class="body-md">The prize button is bait. A see-through iframe of <code>yourbank.com/unprotected</code> sits exactly on top of it — your click lands on the bank's button, not the prize.</p>
+      <label class="toggle-row"><input type="checkbox" onchange="toggleOverlay('frame1', this)"> Show iframe overlay</label>
+      <div class="stage">
+        <button class="prize-btn btn btn-bait" onclick="fakeAlert()">🎁 Claim Your Free iPhone 17!</button>
+        <iframe id="frame1" class="overlay-frame" src="http://localhost:3001/unprotected"></iframe>
+      </div>
+      <div class="note note-info">No <code>X-Frame-Options</code> or <code>frame-ancestors</code> header is sent, so the frame loads and the click is hijacked. Toggle the overlay, then click — the bank button underneath flips to "✅ Transfer confirmed," proving the click landed there, not on the prize.</div>
+    </div>
+
+    <!-- Tab 2: X-Frame-Options blocks the frame entirely -->
+    <div class="tab-panel card" id="tab2">
+      <h2 class="display-sm">Scenario 2 — X-Frame-Options: DENY</h2>
+      <label class="toggle-row"><input type="checkbox" onchange="toggleOverlay('frame2', this)"> Show iframe overlay</label>
+      <div class="stage">
+        <button class="prize-btn btn btn-bait" onclick="fakeAlert()">🎁 Claim Your Free iPhone 17!</button>
+        <iframe id="frame2" class="overlay-frame" src="http://localhost:3001/x-frame-options"></iframe>
+      </div>
+      <div class="note note-blocked">🚫 Blocked. <code>X-Frame-Options: DENY</code> tells the browser to refuse the frame outright — the box stays empty even with the overlay on.</div>
+    </div>
+
+    <!-- Tab 3: CSP frame-ancestors blocks the frame entirely -->
+    <div class="tab-panel card" id="tab3">
+      <h2 class="display-sm">Scenario 3 — CSP: frame-ancestors 'none'</h2>
+      <label class="toggle-row"><input type="checkbox" onchange="toggleOverlay('frame3', this)"> Show iframe overlay</label>
+      <div class="stage">
+        <button class="prize-btn btn btn-bait" onclick="fakeAlert()">🎁 Claim Your Free iPhone 17!</button>
+        <iframe id="frame3" class="overlay-frame" src="http://localhost:3001/csp-protected"></iframe>
+      </div>
+      <div class="note note-blocked">🚫 Blocked. Same result as <code>X-Frame-Options</code>, set the modern way through the <code>Content-Security-Policy</code> header.</div>
+    </div>
+
+    <!-- Tab 4: not our toy server this time — the real youtube.com, live -->
+    <div class="tab-panel card" id="tab4">
+      <h2 class="display-sm">Scenario 4 — Real-world proof: youtube.com</h2>
+      <p class="body-md">Same two outcomes as Scenarios 2 &amp; 3, but these are Google's real production headers, not ours.</p>
+
+      <div class="compare-row">
+        <div class="compare-col">
+          <p class="caption-mono">youtube.com homepage &mdash; blocked</p>
+          <iframe class="compare-frame blocked" data-src="https://www.youtube.com/" title="youtube.com homepage"></iframe>
+          <p class="hint body-sm">🚫 Blank on purpose. <code>X-Frame-Options: SAMEORIGIN</code> stops anyone &mdash; including us &mdash; from framing the homepage.</p>
+        </div>
+        <div class="compare-col">
+          <p class="caption-mono">youtube.com/embed/&hellip; &mdash; allowed by design</p>
+          <iframe class="compare-frame embed" data-src="https://www.youtube.com/embed/dQw4w9WgXcQ" title="YouTube video player" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>
+          <p class="hint body-sm">✅ Plays normally. The <code>/embed/</code> endpoint deliberately skips that header so other sites can embed videos.</p>
+        </div>
+      </div>
+
+      <div class="note note-info">🖥️ Open DevTools &rarr; <strong>Network</strong>, click the <code>youtube.com</code> request on the left, and scroll to <strong>Response Headers</strong> &mdash; that's a real <code>X-Frame-Options</code> and <code>Content-Security-Policy</code>, live from Google's servers, the same mechanism we've been demonstrating on our own bank server the whole time.</div>
+    </div>
+
+    <p class="footer-link body-sm">→ <a href="http://localhost:3001/sandbox-demo" target="_blank">Case 2: safely embedding third-party content with sandbox</a></p>
+  </div>
+
+  <script>
+    function showTab(id) {
+      document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      document.getElementById(id).classList.add('active');
+      document.getElementById('btn-' + id).classList.add('active');
+      // Only hit the real youtube.com once this tab is actually opened —
+      // not on every load of this page, regardless of which tab is shown.
+      if (id === 'tab4') {
+        document.querySelectorAll('#tab4 iframe[data-src]').forEach((frame) => {
+          if (!frame.getAttribute('src')) frame.src = frame.dataset.src;
+        });
+      }
+    }
+
+    function toggleOverlay(frameId, checkbox) {
+      document.getElementById(frameId).classList.toggle('visible', checkbox.checked);
+    }
+
+    function fakeAlert() {
+      alert('🎉 You "won"! (In a real attack this click would have hit the bank button underneath instead.)');
+    }
+  </script>
+</body>
+</html>

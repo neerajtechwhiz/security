@@ -1,0 +1,17 @@
+{
+  "name": "iframe-protection-demo",
+  "version": "1.0.0",
+  "description": "Clickjacking and iframe-sandbox teaching demo",
+  "private": true,
+  "scripts": {
+    "bank": "node bank-server.js",
+    "attacker": "node attacker-server.js",
+    "test": "node tests/ui-check.js"
+  },
+  "dependencies": {
+    "express": "^4.19.2"
+  },
+  "devDependencies": {
+    "playwright": "^1.61.0"
+  }
+}
