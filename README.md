@@ -28,6 +28,7 @@ having actually *seen* the bug happen, not just read about it.
   - [4. Server-Side Request Forgery (SSRF)](#4-server-side-request-forgery-ssrf)
   - [5. DDoS & Rate Limiting](#5-ddos--rate-limiting)
 - [Suggested learning path](#suggested-learning-path)
+- [Putting it all together: what a secure app looks like](#putting-it-all-together-what-a-secure-app-looks-like)
 - [Repo structure](#repo-structure)
 - [Shared design system](#shared-design-system)
 - [Troubleshooting](#troubleshooting)
@@ -363,6 +364,149 @@ other naturally:
 5. **DDoS & Rate Limiting** — shifts from "can an attacker do something they shouldn't"
    to "can an attacker stop everyone else from doing what they should" — availability
    instead of confidentiality/integrity.
+
+## Putting it all together: what a secure app looks like
+
+Each module above fixes *one* class of attack in isolation. But you don't ship five
+separate fixes — you ship one application that has to withstand all of them at once. So
+how do these mitigations combine into a single, coherent posture?
+
+First, the honest part. **There is no such thing as an app that's immune to every
+attack.** Anyone who tells you otherwise is selling something. Real security isn't a wall
+you finish building; it's a stack of independent layers, each assuming the one in front of
+it might fail. The goal isn't perfection — it's **defense in depth**: making an attacker
+get *everything* right while you only have to get *one* of several overlapping defenses
+right. A payload that slips past your output-escaping still hits a CSP that won't run it.
+A forged request that somehow carries a valid cookie still fails the CSRF-token check.
+That redundancy *is* the security.
+
+The second idea that ties all five modules together: **every one of these attacks is the
+abuse of a trust assumption.**
+
+| Module | The trust being abused |
+|---|---|
+| **XSS** | the browser trusts that text the page inserts into the DOM isn't secretly code |
+| **CSRF** | the server trusts that a request carrying a valid cookie was intended by the user |
+| **Clickjacking** | the user trusts that the button they see is the button they click |
+| **SSRF** | an internal service trusts any request that comes from inside the network |
+| **DDoS** | the server trusts that each incoming request is a real user worth serving |
+
+A secure application is one that **stops trusting by default** at every one of those
+boundaries, and instead *verifies*. Here's what that looks like, layer by layer.
+
+### Layer 1 — Browser-enforced HTTP headers (your cheapest, strongest defense)
+
+These cost a few lines of middleware and are enforced by the *browser*, not your app code,
+so they hold even when an application-level check is forgotten. [`helmet`](https://helmetjs.github.io/)
+sets most of them sanely in one call:
+
+| Header | Stops | Covered in |
+|---|---|---|
+| `Content-Security-Policy` (no `unsafe-inline`, nonce/hash for scripts) | injected scripts from executing at all | [XSS](#1-cross-site-scripting-xss) |
+| `frame-ancestors 'none'` (CSP) + `X-Frame-Options: DENY` | your page being framed for clickjacking | [Clickjacking](#3-clickjacking--iframe-sandboxing) |
+| `Strict-Transport-Security` (HSTS) | downgrade to plaintext HTTP / cookie theft on the wire | — |
+| `X-Content-Type-Options: nosniff` | the browser MIME-sniffing a response into executable script | — |
+| `Referrer-Policy` | leaking full URLs (and any tokens in them) to other sites | — |
+
+### Layer 2 — Cookies & sessions that can't be replayed or stolen
+
+The CSRF and XSS modules both hinge on cookie behavior. A secure session cookie sets all
+three of these, each closing a different door:
+
+- **`HttpOnly`** — JavaScript can't read it, so an XSS payload can't exfiltrate the
+  session (this is why the XSS module's `document.cookie` theft is so much less useful
+  against a properly-flagged cookie).
+- **`Secure`** — only ever sent over HTTPS, so it can't be sniffed on the network.
+- **`SameSite=Strict`** (or `Lax`) — not attached to cross-site requests, which is the
+  [CSRF module's](#2-cross-site-request-forgery-csrf) entire defense, for free.
+
+On top of that, every **state-changing** request (`POST`/`PUT`/`DELETE`) carries an
+**anti-CSRF token** that the attacker's site has no way to read — so even if `SameSite`
+were ever bypassed, the request still fails.
+
+### Layer 3 — Never trust input; always escape output; allowlist what you fetch
+
+This is the application-code layer, and it's where most real bugs actually live:
+
+- **Escape on output, contextually.** Treat all user input as data, never code:
+  `textContent` over `innerHTML`, framework auto-escaping (and a hard ban on
+  `dangerouslySetInnerHTML` with user input), and DOMPurify when you genuinely must render
+  user HTML — all from the [XSS module](#1-cross-site-scripting-xss).
+- **Never feed user input to an interpreter.** No `eval()`, no string-built SQL — use
+  `JSON.parse()` and parameterized queries instead.
+- **Allowlist, don't blocklist, for server-side fetches.** The [SSRF module's](#4-server-side-request-forgery-ssrf)
+  `checkUrlIsSafe()` is the template: enforce a protocol allowlist, block loopback/private/metadata
+  IPs, and ideally restrict to a known set of domains. Default to *deny*.
+- **Validate every input against an expected shape** (type, length, format) at the
+  boundary, before it reaches your logic.
+
+### Layer 4 — Stay available under load
+
+Confidentiality and integrity don't matter if the service is down. **Rate-limit** every
+public endpoint ([DDoS module](#5-ddos--rate-limiting)) — but remember its honest caveat:
+per-IP limiting protects the *server*, not every individual request, and serious
+volumetric attacks are absorbed upstream at the CDN/WAF edge (Cloudflare, etc.), not in
+your Node process.
+
+### What it looks like in code
+
+Most of Layers 1, 2, and 4 collapse into a few lines of middleware at the top of the app —
+the foundation every route then inherits:
+
+```js
+const express = require('express');
+const helmet = require('helmet');
+const rateLimit = require('express-rate-limit');
+const session = require('express-session');
+
+const app = express();
+
+// Layer 1 — security headers, browser-enforced (see XSS + Clickjacking modules)
+app.use(helmet({
+  contentSecurityPolicy: {
+    directives: {
+      defaultSrc: ["'self'"],
+      scriptSrc:  ["'self'"],     // NO 'unsafe-inline' — add a per-request nonce instead
+      objectSrc:  ["'none'"],
+      frameAncestors: ["'none'"], // can't be framed → no clickjacking
+    },
+  },
+  // helmet also sets HSTS, nosniff, Referrer-Policy, and X-Frame-Options for you
+}));
+
+// Layer 2 — session cookies that resist theft (XSS) and replay (CSRF)
+app.use(session({
+  secret: process.env.SESSION_SECRET,
+  resave: false,
+  saveUninitialized: false,
+  cookie: { httpOnly: true, secure: true, sameSite: 'strict' },
+}));
+
+// Layer 4 — rate limiting on public endpoints (see DDoS module)
+app.use('/api/', rateLimit({ windowMs: 60_000, max: 100 }));
+
+// Layer 3 still lives in each route: escape output, validate input,
+// require a CSRF token on writes, and allowlist any server-side fetch.
+```
+
+### The one-glance checklist
+
+If you remember nothing else, a "secure enough" app gets all of these right — and notice
+that **every attack is stopped in more than one place**, which is the whole point:
+
+| Attack | Primary defense | Backstop (defense in depth) |
+|---|---|---|
+| **XSS** | escape/sanitize output (`textContent`, DOMPurify) | CSP refuses to run injected scripts; `HttpOnly` stops cookie theft |
+| **CSRF** | `SameSite=Strict` cookies | per-request anti-CSRF token on all writes |
+| **Clickjacking** | `frame-ancestors 'none'` / `X-Frame-Options: DENY` | `SameSite` cookies blunt what a hijacked click can even do |
+| **SSRF** | allowlist URLs; block private/metadata IPs | least-privilege network egress; no creds on the metadata endpoint |
+| **DDoS** | per-IP rate limiting | upstream CDN/WAF; timeouts, payload-size limits, autoscaling |
+
+And cutting across all of them, the operational basics that aren't a single module but
+hold the whole thing up: **serve everything over HTTPS, keep dependencies patched** (most
+real-world breaches are a known CVE in something you `npm install`ed, not a clever new
+exploit), **run with least privilege**, **never log or expose secrets**, and **assume any
+layer can fail** — which is exactly why there's always another one behind it.
 
 ## Repo structure
 
