@@ -3,3 +3,8 @@ node_modules/
 .env.*
 *.log
 .DS_Store
+
+# SSRF/.env is intentionally tracked: it's the fake-secrets file the
+# "Local file read" demo reads, contains only placeholder garbage values,
+# and the demo doesn't work out of the box without it.
+!SSRF/.env

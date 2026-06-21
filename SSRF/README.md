@@ -32,8 +32,8 @@ Open **http://localhost:3200**
    Watch the terminal — it prints `INTERNAL SERVICE ACCESSED`. That line is
    the proof: a request from the browser just made the *server* reach an
    internal-only route the browser itself could never touch.
-3. Click **"Local file read"** (`file://server.txt`), click **Fetch** — same
-   broken code path, but now reading `server.txt`, a fake secrets file that
+3. Click **"Local file read"** (`file://.env`), click **Fetch** — same
+   broken code path, but now reading `.env`, a fake secrets file that
    sits next to `server.js` and is deliberately kept *outside* `public/`, so
    it's never reachable through normal static serving — only through this bug.
 4. Click **"Cloud metadata"** (`http://169.254.169.254/latest/meta-data/`),
@@ -58,8 +58,8 @@ each one returning a human-readable reason the moment it fails:
 3. **Private IP ranges** — blocks `192.168.*`, `10.*`, `172.16.0.0–172.31.255.255`.
 4. **Cloud metadata IP** — blocks `169.254.169.254` specifically.
 5. **Domain allowlist** — only `example.com`, `httpbin.org`,
-   `jsonplaceholder.typicode.com` may be fetched; everything else is denied
-   by default.
+   `jsonplaceholder.typicode.com`, and `youtube.com` may be fetched;
+   everything else is denied by default.
 
 No library, no magic — every line can be read aloud and explained.
 
@@ -67,7 +67,7 @@ No library, no magic — every line can be read aloud and explained.
 
 - `server.js` — Express server: fake internal service, vulnerable route, safe
   route with the validation function above (kept under 80 lines)
-- `server.txt` — fake secrets file used by the "Local file read" payload
+- `.env` — fake secrets file (placeholder credentials only) used by the "Local file read" payload
 - `public/index.html` — the demo page
 - `public/style.css` — minimal light styling
 - `public/app.js` — toggle, quick-fill buttons, fetch + render response

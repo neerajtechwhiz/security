@@ -53,7 +53,7 @@ npm install
 node server.js          # or: npm run dev   (nodemon, auto-restarts on server.js edits)
 ```
 
-Open **http://localhost:3000**. Use `PORT=3001 node server.js` if port 3000 is already taken by
+Open **http://localhost:4000**. Use `PORT=3001 node server.js` if port 4000 is already taken by
 something else on your machine.
 
 The terminal prints CSP violation reports live whenever **Report-Only** mode is active.

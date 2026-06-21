@@ -288,9 +288,9 @@ ways:
 | Cloud metadata | `http://169.254.169.254/latest/meta-data/` | the exact request that, on a real AWS/GCP/Azure VM, returns live instance credentials |
 
 > The "Local file read" button reads the demo's own `SSRF/.env` — a fake-secrets file
-> with placeholder credentials. It's excluded from git via `.gitignore`, so on a fresh
-> clone that button will 404 until you create one — see
-> [Troubleshooting](#troubleshooting).
+> with obviously-placeholder credentials (e.g. `RAZORPAY_KEY=JKDSFALKJSDFLK...`), checked
+> into this repo specifically so the demo works out of the box. It's the one `.env` file
+> in this repo that *is* tracked — see [Responsible use](#responsible-use).
 
 **The fix — five plain `if` checks, in order, in `checkUrlIsSafe()`:**
 
@@ -418,10 +418,6 @@ demos feeling like one coherent project instead of five unrelated ones.
   behavior outside a real cloud VM. The point of that quick-fill button is to show the
   *exact* request that, on AWS/GCP/Azure, would return live instance credentials — it's
   safe to click here precisely because this isn't a cloud VM.
-- **"Local file read" in the SSRF demo returns a file-not-found error** — that button
-  reads `SSRF/.env`, which is intentionally excluded from git (see
-  [Responsible use](#responsible-use)). Create a harmless placeholder before running the
-  demo: `echo "DEMO_SECRET=not-a-real-secret" > SSRF/.env`, then restart the server.
 - **Tab 4 (youtube.com) in the IFrame Protection demo stays blank or never loads** — that
   tab loads the real `youtube.com` over the network, so it needs an active internet
   connection; it'll simply hang or fail on an offline machine or a restrictive network.
@@ -515,7 +511,10 @@ Every application in this repo is **intentionally insecure** for teaching purpos
   not, and may be a criminal offense depending on your jurisdiction.
 - Sample "secrets" (API keys, passwords, fake internal files) in these demos are
   intentionally fake placeholder values — never reuse them, and never put real credentials
-  into any `.env` file in this repo (each module's `.gitignore` already excludes `.env`).
+  into any `.env` file in this repo. `.gitignore` excludes `.env` everywhere except one
+  deliberate exception, `SSRF/.env`, which is tracked on purpose because it's the
+  placeholder file the SSRF demo's "Local file read" payload is meant to read — its
+  values are obvious garbage, not real keys.
 
 ## License
 

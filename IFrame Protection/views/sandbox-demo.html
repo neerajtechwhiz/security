@@ -142,7 +142,6 @@
         <script>
           const tag = '[sandbox: ${frameId}]';
           function report(key, name, ok, detail) {
-          console.log(window.parent.document.cookie);
             console.log(tag, name + ':', ok ? 'ALLOWED' : 'BLOCKED', detail || '');
             parent.postMessage({ topic: 'sandbox-demo', frame: '${frameId}', key: key, ok: ok }, '*');
           }
@@ -176,11 +175,9 @@
           });
 
           document.getElementById('popupBtn').onclick = function () {
-          
             const w = window.open('https://example.com', '_blank');
             report('popup', 'Popup', !!w);
           };
-          console.log(window.parent.document);
         <\/script>
         <script><\/script>
       </body>`;
