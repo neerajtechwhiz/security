@@ -116,9 +116,10 @@ on. Full depth lives in each module's own `README.md`; this is the map.
 **Folder:** [`XSS/`](./XSS) · **Full write-up:** [`XSS/README.md`](./XSS/README.md)
 
 **What you'll learn:** how injecting user input into the DOM via `innerHTML` lets an
-attacker run arbitrary JavaScript in another user's browser session — and the five
-mitigations that stop it, from a one-line `textContent` swap up to a real
-Content-Security-Policy header.
+attacker run arbitrary JavaScript in another user's browser session — and six layers of
+defense against it, from a one-line `textContent` swap up to a real, working
+**Content-Security-Policy (CSP)** header, arguably the single most important HTTP
+security header on the modern web.
 
 **What's inside:** one page, a VULNERABLE/SAFE toggle, and three attack vectors:
 
@@ -129,17 +130,36 @@ Content-Security-Policy header.
 3. **Reflected XSS via URL** — the payload comes from `?search=` in the address bar
    instead of a form.
 
-**The fix, in one line:**
+**The primary fix — one line, and it's what the toggle actually swaps:**
 
 ```js
 element.innerHTML = userInput;    // vulnerable — parses the input as HTML
 element.textContent = userInput;  // safe — always treats it as plain text
 ```
 
-Beyond that one line, the page also covers manual escaping, why `eval()` should never
-touch user input, how React's JSX escapes by default, DOMPurify running live against a
-real payload, and a working CSP header you can flip between **weak** (`unsafe-inline`),
-**strong** (per-load nonce), and **report-only** (logs to your terminal, blocks nothing).
+**Five more mitigations live in the Mitigations panel below the scenarios:** manual
+HTML-escaping, why `eval()` should never touch user input (`JSON.parse()` instead), how
+React's JSX escapes by default — and how `dangerouslySetInnerHTML` reopens the exact same
+hole — and DOMPurify sanitizing a real payload live in the browser via a CDN-loaded copy
+of the actual library.
+
+**Why CSP gets its own callout:** every mitigation above relies on the *application*
+remembering to escape or sanitize correctly, every single time. A Content-Security-Policy
+header is enforced by the *browser* instead — it tells the browser, at the protocol
+level, exactly which script sources are allowed to execute at all, so even a payload that
+slips past every other defense still doesn't run. The Express backend sets a real CSP
+header on every response, and you can flip it live between three modes and watch the
+effect immediately:
+
+| Mode | Header sent | What it does |
+|---|---|---|
+| **Weak** | `script-src 'self' 'unsafe-inline' ...` | `unsafe-inline` lets injected inline scripts run too — this defeats CSP entirely, and is shown so you can recognize it in a real app's headers. |
+| **Strong** | `script-src 'self' 'nonce-<random>' ...` | Only `<script>` tags carrying that exact, freshly-generated-per-load nonce are allowed to run — an attacker's injected `<script>` has no way to know the nonce in advance. |
+| **Report-Only** | `Content-Security-Policy-Report-Only: ...; report-uri /csp-report` | Nothing is blocked — every violation is only logged. This is how real teams safely test a new policy against production traffic before switching it to enforced. |
+
+Switching modes reloads the page and shows the live header value on screen; in
+**Report-Only** mode, violation reports stream into your terminal in real time so you can
+see exactly what the policy would have stopped.
 
 **Run it:**
 
@@ -200,21 +220,29 @@ Optional automated check: `npm test` (Playwright, drives all 3 modes × all 3 at
 [`IFrame Protection/README.md`](./IFrame%20Protection/README.md)
 
 **What you'll learn:** how an attacker can stack an invisible iframe of a real site over
-a fake button so your click lands on the real page instead — and how `X-Frame-Options`
-and CSP's `frame-ancestors` stop a page from being framed at all. Plus a second, separate
-case: the iframe `sandbox` attribute, and exactly how much protection each combination of
-its tokens actually buys you.
+a fake button so your click lands on the real page instead — how `X-Frame-Options` and
+CSP's `frame-ancestors` stop a page from being framed at all — and, with a live
+production example, what those exact headers look like on a real site you already use.
+Plus a second, separate case: the iframe `sandbox` attribute, and exactly how much
+protection each combination of its tokens actually buys you.
 
-**What's inside:** a bank (victim) and attacker site again, three tabs this time:
+**What's inside:** a bank (victim) and attacker site, four tabs:
 
-| Tab | Header sent | Result |
-|---|---|---|
-| 1. Basic clickjacking | none | iframe loads, the click is hijacked |
-| 2. `X-Frame-Options: DENY` | blocks framing | browser refuses to render the frame |
-| 3. CSP `frame-ancestors 'none'` | blocks framing | browser refuses to render the frame |
+| Tab | Target | Header sent | Result |
+|---|---|---|---|
+| 1. No protection | our own bank server | none | iframe loads, the click is hijacked |
+| 2. `X-Frame-Options: DENY` | our own bank server | blocks framing | browser refuses to render the frame |
+| 3. CSP `frame-ancestors 'none'` | our own bank server | blocks framing | browser refuses to render the frame |
+| 4. Real-world proof | **youtube.com**, live | `X-Frame-Options: SAMEORIGIN` on the homepage; skipped on `/embed/...` | homepage refuses to be framed; the embed endpoint allows it, by design |
 
-A "show iframe overlay" toggle makes the invisible frame visible (semi-transparent, red
-outline) so you can see exactly what's stacked on top of the decoy button.
+Tab 4 isn't a toy reproduction — it loads the real `youtube.com` homepage (blocked) next
+to a real `youtube.com/embed/...` URL (allowed), side by side, so you can open DevTools →
+Network and see Google's actual, live response headers doing exactly what tabs 1–3 just
+taught you, on infrastructure you didn't build yourself.
+
+A "show iframe overlay" toggle on tabs 1–3 makes the invisible frame visible
+(semi-transparent, red outline) so you can see exactly what's stacked on top of the decoy
+button.
 
 A separate **sandbox demo** embeds the same untrusted content four times, changing only
 the `sandbox` attribute, to show that `sandbox="allow-scripts allow-same-origin"` quietly
@@ -231,6 +259,8 @@ npm run attacker     # terminal 2 — http://localhost:3002
 ```
 
 Open **http://localhost:3002**. Sandbox demo: **http://localhost:3001/sandbox-demo**.
+Tab 4 needs an active internet connection, since it loads the real `youtube.com`; tabs
+1–3 and the sandbox demo work fully offline.
 
 Optional automated check: `npm test` (Playwright — responsiveness + interactivity).
 
@@ -248,7 +278,19 @@ hand out live credentials.
 
 **What's inside:** one server, a link-preview feature under attack, and a fake internal
 service (`/internal/passwords`) that "trusts" requests just because they come from inside
-the network.
+the network. Three quick-fill buttons aim the same vulnerable code at it three different
+ways:
+
+| Quick-fill button | Targets | What it proves |
+|---|---|---|
+| Internal passwords | `http://localhost:3200/internal/passwords` | the server can reach an internal route the browser itself never could |
+| Local file read | `file://.env` | a URL-fetching feature can be redirected to read local files instead of the network |
+| Cloud metadata | `http://169.254.169.254/latest/meta-data/` | the exact request that, on a real AWS/GCP/Azure VM, returns live instance credentials |
+
+> The "Local file read" button reads the demo's own `SSRF/.env` — a fake-secrets file
+> with placeholder credentials. It's excluded from git via `.gitignore`, so on a fresh
+> clone that button will 404 until you create one — see
+> [Troubleshooting](#troubleshooting).
 
 **The fix — five plain `if` checks, in order, in `checkUrlIsSafe()`:**
 
@@ -256,7 +298,8 @@ the network.
 2. Loopback check (blocks `localhost`, `127.0.0.1`, `::1`)
 3. Private IP ranges (`192.168.*`, `10.*`, `172.16.0.0–172.31.255.255`)
 4. Cloud metadata IP (`169.254.169.254`, specifically)
-5. Domain allowlist (only a short, explicit list of hosts may be fetched at all)
+5. Domain allowlist — only `example.com`, `httpbin.org`, `jsonplaceholder.typicode.com`,
+   and `youtube.com` may be fetched; everything else is denied by default
 
 No library, no magic — every check is a few readable lines you can walk through out loud.
 
@@ -268,8 +311,9 @@ npm install
 npm start
 ```
 
-Open **http://localhost:3200**. Toggle VULNERABLE/SAFE and try the same three quick-fill
-payloads (internal passwords, local file read, cloud metadata) against each mode.
+Open **http://localhost:3200**. Toggle VULNERABLE/SAFE and try the three quick-fill
+payloads against each mode, then try a URL that *is* on the allowlist (e.g.
+`https://httpbin.org/get`) in SAFE mode to see a request that's allowed straight through.
 
 ---
 
@@ -374,6 +418,14 @@ demos feeling like one coherent project instead of five unrelated ones.
   behavior outside a real cloud VM. The point of that quick-fill button is to show the
   *exact* request that, on AWS/GCP/Azure, would return live instance credentials — it's
   safe to click here precisely because this isn't a cloud VM.
+- **"Local file read" in the SSRF demo returns a file-not-found error** — that button
+  reads `SSRF/.env`, which is intentionally excluded from git (see
+  [Responsible use](#responsible-use)). Create a harmless placeholder before running the
+  demo: `echo "DEMO_SECRET=not-a-real-secret" > SSRF/.env`, then restart the server.
+- **Tab 4 (youtube.com) in the IFrame Protection demo stays blank or never loads** — that
+  tab loads the real `youtube.com` over the network, so it needs an active internet
+  connection; it'll simply hang or fail on an offline machine or a restrictive network.
+  Tabs 1–3 and the sandbox demo are fully self-contained and don't need internet access.
 
 ## Roadmap — ideas for future modules
 
